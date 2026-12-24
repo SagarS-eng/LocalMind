@@ -28,12 +28,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -55,8 +57,11 @@ fun UserLoginScreen(
     val savedRepo by app.userAuthManager.githubRepo.collectAsStateWithLifecycle()
     val savedBranch by app.userAuthManager.githubBranch.collectAsStateWithLifecycle()
 
+    var mode by remember { mutableIntStateOf(if (users.isEmpty()) 1 else 0) } // 0 = Sign In, 1 = Create Account
+    var displayName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var repoInput by remember(savedRepo) { mutableStateOf(savedRepo) }
     var branchInput by remember(savedBranch) { mutableStateOf(savedBranch.ifBlank { "main" }) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
@@ -73,6 +78,7 @@ fun UserLoginScreen(
                     .onSuccess { res ->
                         statusMsg = "Synced ${res.noticesCount} notices, ${res.verifiedQaCount} Q&As. Sign in now."
                         isError = false
+                        mode = 0
                     }
                     .onFailure { err ->
                         statusMsg = err.message ?: "Pack import failed."
@@ -98,7 +104,7 @@ fun UserLoginScreen(
             .fillMaxSize()
             .background(tokens.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 48.dp),
+            .padding(horizontal = 24.dp, vertical = 40.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -114,13 +120,50 @@ fun UserLoginScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.text
                 )
-                ModelStatusPill(label = "USER LOGIN", dotColor = tokens.info)
+                ModelStatusPill(label = if (mode == 0) "SIGN IN" else "REGISTER", dotColor = tokens.info)
             }
             Text(
-                text = "Sign in with the username and password assigned by your Department Admin (e.g. user1, user2, user3).",
+                text = if (mode == 0) {
+                    "Sign in with your registered email/username or an account created by your Department Admin."
+                } else {
+                    "Create a free local account on this device (salted SHA-256). No paid service or credit card required."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.textMuted
             )
+
+            // Segmented mode toggle: Sign In / Create Account
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("Sign In", "Create Account").forEachIndexed { idx, label ->
+                    val active = mode == idx
+                    Surface(
+                        onClick = {
+                            mode = idx
+                            statusMsg = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (active) tokens.interactive else tokens.background,
+                        border = BorderStroke(1.dp, if (active) tokens.accent else tokens.border)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                                ),
+                                color = if (active) tokens.text else tokens.textMuted
+                            )
+                        }
+                    }
+                }
+            }
 
             statusMsg?.let { msg ->
                 StatusBanner(
@@ -139,33 +182,70 @@ fun UserLoginScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (mode == 1) {
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = { displayName = it },
+                            label = { Text("Full Name") },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text("Username (e.g. user1)") },
+                        label = { Text("Email or Username") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(if (mode == 0) "Password" else "Password (min 6 characters)") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (mode == 1) {
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = { confirmPassword = it },
+                            label = { Text("Confirm Password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Button(
                         onClick = {
-                            app.userAuthManager.signIn(username, password)
-                                .onFailure { err ->
-                                    statusMsg = err.message ?: "Sign in failed."
+                            if (mode == 0) {
+                                app.userAuthManager.signIn(username, password)
+                                    .onFailure { err ->
+                                        statusMsg = err.message ?: "Sign in failed."
+                                        isError = true
+                                    }
+                            } else {
+                                if (password != confirmPassword) {
+                                    statusMsg = "Passwords do not match."
                                     isError = true
+                                } else {
+                                    app.userAuthManager.registerUser(username, displayName, password)
+                                        .onFailure { err ->
+                                            statusMsg = err.message ?: "Registration failed."
+                                            isError = true
+                                        }
                                 }
+                            }
                         },
-                        enabled = username.isNotBlank() && password.isNotBlank(),
+                        enabled = username.isNotBlank() && password.isNotBlank() &&
+                            (mode == 0 || confirmPassword.isNotBlank()),
                         shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = tokens.accent,
@@ -173,10 +253,10 @@ fun UserLoginScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Sign In")
+                        Text(if (mode == 0) "Sign In" else "Create Free Account")
                     }
                     Text(
-                        text = "${users.size} user account${if (users.size == 1) "" else "s"} synced on this device.",
+                        text = "${users.size} account${if (users.size == 1) "" else "s"} available on this device.",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.textMuted
                     )
@@ -196,7 +276,7 @@ fun UserLoginScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Sync Users from Open-Source GitHub Repo",
+                        text = "Sync Department Users from GitHub",
                         style = MaterialTheme.typography.titleMedium,
                         color = tokens.text
                     )
@@ -225,6 +305,7 @@ fun UserLoginScreen(
                                         .onSuccess { res ->
                                             statusMsg = "Synced from GitHub (${res.noticesCount} notices, ${res.verifiedQaCount} Q&As)."
                                             isError = false
+                                            mode = 0
                                         }
                                         .onFailure { err ->
                                             statusMsg = err.message ?: "GitHub sync failed."

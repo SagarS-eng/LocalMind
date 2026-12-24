@@ -368,6 +368,19 @@ class AdminPackSync(
                 put("localAiHits", stats.localAiHits)
                 put("unsupportedCount", stats.unsupportedCount)
                 put("avgLatencyMs", stats.avgLatencyMs)
+                val usersList = userAuthManager.users.value
+                put("registeredUsersCount", usersList.size)
+                val accArr = JSONArray()
+                usersList.forEach { u ->
+                    accArr.put(
+                        JSONObject().apply {
+                            put("username", u.username)
+                            put("displayName", u.displayName)
+                            put("isActive", u.isActive)
+                        }
+                    )
+                }
+                put("accounts", accArr)
                 val logsArr = JSONArray()
                 stats.recentLogs.forEach { log ->
                     logsArr.put(

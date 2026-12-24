@@ -69,7 +69,7 @@ class UserAuthManager(context: Context) {
     fun signIn(username: String, password: String): Result<ManagedUser> {
         val cleanUser = username.trim().lowercase()
         val found = _users.value.firstOrNull { it.username.lowercase() == cleanUser }
-            ?: return Result.failure(IllegalArgumentException("Unknown username \"$cleanUser\". Ask your Admin to add you and sync."))
+            ?: return Result.failure(IllegalArgumentException("No account found for \"$cleanUser\". Tap Create Account to register."))
         if (!found.isActive) {
             return Result.failure(IllegalStateException("Account \"$cleanUser\" has been disabled by Admin."))
         }
@@ -79,6 +79,36 @@ class UserAuthManager(context: Context) {
         prefs.edit().putString(KEY_ACTIVE_USER, found.username).apply()
         _currentUser.value = found
         return Result.success(found)
+    }
+
+    fun registerUser(username: String, displayName: String, password: String): Result<ManagedUser> {
+        val cleanUser = username.trim().lowercase()
+        if (cleanUser.length < 3 || cleanUser.contains(" ")) {
+            return Result.failure(IllegalArgumentException("Enter a valid email or username (at least 3 characters, no spaces)."))
+        }
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
+        }
+        if (_users.value.any { it.username.equals(cleanUser, ignoreCase = true) }) {
+            return Result.failure(IllegalArgumentException("An account for \"$cleanUser\" already exists. Please Sign In."))
+        }
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val hash = UserPasswordHasher.hashPassword(password, salt)
+        val newUser = ManagedUser(
+            username = cleanUser,
+            displayName = displayName.trim().ifBlank { cleanUser.substringBefore("@") },
+            passwordSaltB64 = Base64.getEncoder().encodeToString(salt),
+            passwordHashB64 = Base64.getEncoder().encodeToString(hash),
+            department = "Department Knowledge Base",
+            isActive = true,
+            canModifyDocs = false,
+            allowGeneralAi = true
+        )
+        val updated = _users.value + newUser
+        replaceUserDirectory(updated)
+        prefs.edit().putString(KEY_ACTIVE_USER, newUser.username).apply()
+        _currentUser.value = newUser
+        return Result.success(newUser)
     }
 
     fun signOut() {

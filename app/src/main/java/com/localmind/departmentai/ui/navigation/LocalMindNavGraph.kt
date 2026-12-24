@@ -69,9 +69,8 @@ fun LocalMindNavGraph(
     app: LocalMindApp,
     onThemeChanged: (AppColorTheme) -> Unit
 ) {
-    val managedUsers by app.userAuthManager.users.collectAsStateWithLifecycle()
     val currentUser by app.userAuthManager.currentUser.collectAsStateWithLifecycle()
-    if (managedUsers.isNotEmpty() && currentUser == null) {
+    if (currentUser == null) {
         UserLoginScreen(app = app)
         return
     }
