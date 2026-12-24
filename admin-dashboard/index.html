@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalMind Admin Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --surface: #12151a;
+      --elevated: #171b22;
+      --border: #232833;
+      --text: #e6e8ec;
+      --muted: #8b94a5;
+      --accent: #5e6ad2;
+      --accent-text: #ffffff;
+      --success: #3fb950;
+      --info: #58a6ff;
+      --warning: #d29922;
+      --danger: #f85149;
+    }
+    :root[data-theme="light"] {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --elevated: #f0f2f5;
+      --border: #dfe3ea;
+      --text: #111827;
+      --muted: #5b6472;
+      --accent: #4f46e5;
+      --accent-text: #ffffff;
+      --success: #16a34a;
+      --info: #2563eb;
+      --warning: #ca8a04;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+    }
+    .sidebar {
+      width: 240px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+      padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--elevated);
+      color: var(--text);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 9px 12px; border-radius: 6px;
+      font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-btn:hover { color: var(--text); background: var(--elevated); }
+    .nav-btn.active { color: var(--text); background: var(--elevated); border-color: var(--border); font-weight: 500; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .main { flex: 1; padding: 28px 32px; max-width: 1040px; overflow-y: auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 13px; }
+    .section-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      color: var(--muted); text-transform: uppercase; margin: 20px 0 10px;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px;
+    }
+    .metric-val { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    label.field-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], textarea, select {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 9px 11px; font-size: 14px; font-family: inherit;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    textarea { min-height: 76px; resize: vertical; }
+    .btn {
+      background: var(--accent); color: var(--accent-text);
+      border: 1px solid transparent; border-radius: 6px;
+      padding: 8px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-ghost {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 14px; font-size: 13px; cursor: pointer;
+    }
+    .btn-ghost:hover { background: var(--elevated); }
+    .btn-danger {
+      background: transparent; color: var(--danger);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 10px; font-size: 12px; cursor: pointer;
+    }
+    .list-row {
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    }
+    .list-row:last-child { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: var(--elevated); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 14px; border-radius: 8px;
+      font-size: 13px; display: none; z-index: 100;
+    }
+    .toast.show { display: block; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .switch-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border); gap: 16px;
+    }
+    .switch-row:last-child { border-bottom: none; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 10px; word-break: break-all; max-height: 110px; overflow-y: auto;
+    }
+    @media (max-width: 760px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-title">LocalMind</span>
+      <span class="pill"><span class="dot" style="background:var(--success)"></span>ADMIN</span>
+    </div>
+    <button class="nav-btn active" data-tab="overview">Overview</button>
+    <button class="nav-btn" data-tab="notices">Notices <span id="badge-notices" class="subtitle">0</span></button>
+    <button class="nav-btn" data-tab="qa">Verified Q&amp;A <span id="badge-qa" class="subtitle">0</span></button>
+    <button class="nav-btn" data-tab="policy">Policy</button>
+    <button class="nav-btn" data-tab="keys">Signing Keys</button>
+    <button class="nav-btn" data-tab="export">Export &amp; Sync</button>
+    <div class="sidebar-footer">
+      <button class="btn-ghost" id="btn-theme">Toggle Light / Dark</button>
+      <div class="subtitle" style="padding:0 4px;">100% Free · Open Source · Offline</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">Overview</h1>
+        <p class="subtitle">Separate Admin Console — never shipped inside the User APK. Signs update packs with ECDSA P-256.</p>
+      </div>
+      <div class="row">
+        <span id="key-status-pill" class="pill"><span class="dot" style="background:var(--warning)"></span>No Key</span>
+        <button class="btn" id="btn-quick-export">Export Signed Pack</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="panel active">
+      <div class="grid-3">
+        <div class="card"><div class="subtitle">Total Queries</div><div class="metric-val" id="m-total">0</div></div>
+        <div class="card"><div class="subtitle">Verified Hits</div><div class="metric-val" style="color:var(--success)" id="m-verified">0</div></div>
+        <div class="card"><div class="subtitle">Doc RAG Hits</div><div class="metric-val" style="color:var(--info)" id="m-rag">0</div></div>
+        <div class="card"><div class="subtitle">Local AI</div><div class="metric-val" style="color:var(--warning)" id="m-ai">0</div></div>
+        <div class="card"><div class="subtitle">Unsupported</div><div class="metric-val" style="color:var(--danger)" id="m-unsup">0</div></div>
+        <div class="card"><div class="subtitle">Avg Latency</div><div class="metric-val" id="m-lat">0 ms</div></div>
+      </div>
+
+      <div class="section-label">Route Breakdown</div>
+      <div class="card">
+        <svg id="route-chart" width="100%" height="120" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="row-between" style="margin-top:20px;margin-bottom:10px;">
+        <div class="section-label" style="margin:0;">Recent User Queries (from imported usage report)</div>
+        <label class="btn-ghost" style="cursor:pointer;">
+          Import usage-report.json
+          <input type="file" id="input-report" accept=".json,application/json" hidden />
+        </label>
+      </div>
+      <div class="card" id="logs-container">
+        <p class="subtitle">No report imported yet. On a User phone, open Settings → Department Sync → Export Report, then import it here.</p>
+      </div>
+    </section>
+
+    <!-- NOTICES -->
+    <section id="tab-notices" class="panel">
+      <div class="card stack">
+        <h2>Publish Department Notice</h2>
+        <p class="subtitle">Pinned notices appear as a live banner above the User Chat screen once synced.</p>
+        <div class="row">
+          <div style="flex:2;min-width:200px;">
+            <label class="field-label">Headline</label>
+            <input type="text" id="notice-title" placeholder="e.g. Mid-Semester Exam Schedule Updated" />
+          </div>
+          <div style="flex:1;min-width:140px;">
+            <label class="field-label">Category</label>
+            <select id="notice-cat">
+              <option value="GENERAL">GENERAL</option>
+              <option value="EXAM">EXAM</option>
+              <option value="CIRCULAR">CIRCULAR</option>
+              <option value="URGENT">URGENT</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Message Body</label>
+          <textarea id="notice-body" placeholder="Full announcement details..."></textarea>
+        </div>
+        <div class="row-between">
+          <label class="row" style="cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="notice-pinned" checked /> Pin live on User Chat
+          </label>
+          <button class="btn" id="btn-add-notice">Add Notice</button>
+        </div>
+      </div>
+      <div class="section-label">Active Notices</div>
+      <div class="card" id="notices-list"></div>
+    </section>
+
+    <!-- VERIFIED Q&A -->
+    <section id="tab-qa" class="panel">
+      <div class="card stack">
+        <h2>Add Verified Q&amp;A Override (0 ms Priority)</h2>
+        <p class="subtitle">Checked before document retrieval and the LLM. Shows a green "Verified by Admin" badge on User phones.</p>
+        <div>
+          <label class="field-label">Common User Question</label>
+          <input type="text" id="qa-question" placeholder="e.g. What is the minimum attendance required?" />
+        </div>
+        <div class="row">
+          <div style="flex:1;min-width:180px;">
+            <label class="field-label">Keywords (comma-separated)</label>
+            <input type="text" id="qa-keywords" placeholder="attendance, shortage, 75, condonation" />
+          </div>
+          <div style="flex:1;min-width:180px;">
+            <label class="field-label">Source Label (optional)</label>
+            <input type="text" id="qa-source" placeholder="Academic Rules 2026" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Official Verified Answer</label>
+          <textarea id="qa-answer" placeholder="Minimum 75% attendance is mandatory to sit for semester exams."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="btn" id="btn-add-qa">Save Verified Q&amp;A</button>
+        </div>
+      </div>
+      <div class="section-label">Verified Answers</div>
+      <div class="card" id="qa-list"></div>
+    </section>
+
+    <!-- POLICY -->
+    <section id="tab-policy" class="panel">
+      <div class="card stack">
+        <h2>Department Identity</h2>
+        <div>
+          <label class="field-label">Department Name (shown in User Chat header)</label>
+          <input type="text" id="policy-dept" value="Department Knowledge Base" />
+        </div>
+      </div>
+      <div class="section-label">Governance Controls</div>
+      <div class="card">
+        <div class="switch-row">
+          <div>
+            <h2>Lock Document Library (Read-Only for Users)</h2>
+            <p class="subtitle">When enabled, User phones cannot import or delete documents until you send a new signed pack.</p>
+          </div>
+          <input type="checkbox" id="policy-lock" />
+        </div>
+        <div class="switch-row">
+          <div>
+            <h2>Allow General Local AI Fallback</h2>
+            <p class="subtitle">When OFF, Chat answers strictly from Admin-verified Q&amp;A and imported documents.</p>
+          </div>
+          <input type="checkbox" id="policy-ai" checked />
+        </div>
+      </div>
+    </section>
+
+    <!-- SIGNING KEYS -->
+    <section id="tab-keys" class="panel">
+      <div class="card stack">
+        <h2>ECDSA P-256 Admin Signing Keypair</h2>
+        <p class="subtitle">Your <strong>private key stays only in this Admin Dashboard</strong>. User phones only receive the public key to verify authenticity — they cannot forge packs or unlock the library.</p>
+        <div class="row">
+          <button class="btn" id="btn-gen-keys">Generate New Keypair</button>
+          <button class="btn-ghost" id="btn-backup-keys">Backup Private Key (.json)</button>
+          <label class="btn-ghost" style="cursor:pointer;">
+            Restore Key Backup
+            <input type="file" id="input-key-backup" accept=".json,application/json" hidden />
+          </label>
+        </div>
+        <div>
+          <label class="field-label">Public Key (SPKI Base64 — safe to share, embedded in signed packs)</label>
+          <div id="pubkey-box" class="code-box mono">No keypair generated yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPORT & SYNC -->
+    <section id="tab-export" class="panel">
+      <div class="card stack">
+        <h2>Bundle &amp; Export Signed Update Pack</h2>
+        <p class="subtitle">Share the exported file via WhatsApp, Email, Telegram, Google Drive, or USB. Users import it in <strong>LocalMind → Settings → Department Sync → Import Pack</strong>.</p>
+        <div>
+          <label class="field-label">Optional: Bundle Department Documents (PDF / TXT / DOCX)</label>
+          <input type="file" id="input-docs" multiple accept=".pdf,.txt,.docx" />
+          <div id="docs-selected" class="subtitle" style="margin-top:6px;">No documents attached (config-only pack).</div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="btn-export-zip">Export Signed .zip Pack (Config + Docs)</button>
+          <button class="btn-ghost" id="btn-export-json">Export Signed .json Envelope</button>
+        </div>
+      </div>
+      <div class="section-label">Free Hosting Option</div>
+      <div class="card">
+        <p class="subtitle">This entire dashboard is a single static HTML file (zero backend, zero cost, Apache-2.0). Open it directly from your laptop anytime, or host it free on <strong>GitHub Pages</strong>, <strong>Cloudflare Pages</strong>, or <strong>Netlify</strong>.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "localmind_admin_dashboard_v1";
+    const KEYS_STORAGE = "localmind_admin_ecdsa_keys_v1";
+
+    let state = loadState();
+    let attachedFiles = [];
+    let keyPair = null;
+    let publicKeySpkiB64 = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return {
+        departmentName: "Department Knowledge Base",
+        libraryLocked: false,
+        allowGeneralAiFallback: true,
+        notices: [],
+        verifiedQas: [],
+        report: null
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    // Navigation
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-" + tab).classList.add("active");
+        document.getElementById("page-title").textContent = btn.textContent.replace(/\d+$/, "").trim();
+      });
+    });
+
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    });
+
+    // Base64 helpers
+    function bufToB64(buf) {
+      const bytes = new Uint8Array(buf);
+      let s = "";
+      for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+      return btoa(s);
+    }
+    function b64ToBuf(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    async function loadStoredKeys() {
+      try {
+        const raw = localStorage.getItem(KEYS_STORAGE);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const priv = await crypto.subtle.importKey("jwk", parsed.privateJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+        const pub = await crypto.subtle.importKey("jwk", parsed.publicJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+        keyPair = { privateKey: priv, publicKey: pub };
+        publicKeySpkiB64 = parsed.publicKeySpkiB64;
+      } catch (_) {}
+      renderKeyStatus();
+    }
+
+    async function generateKeys() {
+      keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      const spki = await crypto.subtle.exportKey("spki", keyPair.publicKey);
+      publicKeySpkiB64 = bufToB64(spki);
+      const privateJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
+      const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+      localStorage.setItem(KEYS_STORAGE, JSON.stringify({ privateJwk, publicJwk, publicKeySpkiB64 }));
+      renderKeyStatus();
+      toast("Generated new ECDSA P-256 Admin signing keypair.");
+    }
+
+    function renderKeyStatus() {
+      const pill = document.getElementById("key-status-pill");
+      const box = document.getElementById("pubkey-box");
+      if (publicKeySpkiB64) {
+        pill.innerHTML = `<span class="dot" style="background:var(--success)"></span>Key Active`;
+        box.textContent = publicKeySpkiB64;
+      } else {
+        pill.innerHTML = `<span class="dot" style="background:var(--warning)"></span>No Key`;
+        box.textContent = "No keypair generated yet.";
+      }
+    }
+
+    document.getElementById("btn-gen-keys").addEventListener("click", generateKeys);
+    document.getElementById("btn-backup-keys").addEventListener("click", () => {
+      const raw = localStorage.getItem(KEYS_STORAGE);
+      if (!raw) return toast("Generate a keypair first.");
+      downloadBlob(new Blob([raw], { type: "application/json" }), "localmind-admin-PRIVATE-key-BACKUP.json");
+      toast("Keep your private key backup strictly secret!");
+    });
+    document.getElementById("input-key-backup").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        JSON.parse(text);
+        localStorage.setItem(KEYS_STORAGE, text);
+        await loadStoredKeys();
+        toast("Restored Admin signing keypair.");
+      } catch (_) { toast("Invalid key backup file."); }
+    });
+
+    // Notices
+    document.getElementById("btn-add-notice").addEventListener("click", () => {
+      const title = document.getElementById("notice-title").value.trim();
+      const body = document.getElementById("notice-body").value.trim();
+      const category = document.getElementById("notice-cat").value;
+      const isPinned = document.getElementById("notice-pinned").checked;
+      if (!title || !body) return toast("Headline and message body are required.");
+      state.notices.unshift({ id: Date.now(), title, body, category, isPinned, createdAt: Date.now() });
+      document.getElementById("notice-title").value = "";
+      document.getElementById("notice-body").value = "";
+      saveState();
+      toast("Notice added.");
+    });
+
+    // Verified Q&A
+    document.getElementById("btn-add-qa").addEventListener("click", () => {
+      const question = document.getElementById("qa-question").value.trim();
+      const keywords = document.getElementById("qa-keywords").value.trim();
+      const answer = document.getElementById("qa-answer").value.trim();
+      const sourceLabel = document.getElementById("qa-source").value.trim();
+      if (!question || !answer) return toast("Question and official answer are required.");
+      state.verifiedQas.unshift({ id: Date.now(), question, keywords, answer, sourceLabel: sourceLabel || null, updatedAt: Date.now() });
+      document.getElementById("qa-question").value = "";
+      document.getElementById("qa-keywords").value = "";
+      document.getElementById("qa-answer").value = "";
+      document.getElementById("qa-source").value = "";
+      saveState();
+      toast("Verified Q&A saved.");
+    });
+
+    // Policy
+    document.getElementById("policy-dept").addEventListener("input", (e) => {
+      state.departmentName = e.target.value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    });
+    document.getElementById("policy-lock").addEventListener("change", (e) => {
+      state.libraryLocked = e.target.checked;
+      saveState();
+    });
+    document.getElementById("policy-ai").addEventListener("change", (e) => {
+      state.allowGeneralAiFallback = e.target.checked;
+      saveState();
+    });
+
+    // Report Import
+    document.getElementById("input-report").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        state.report = JSON.parse(await file.text());
+        saveState();
+        toast("Imported user analytics report.");
+      } catch (_) { toast("Invalid usage report JSON."); }
+    });
+
+    // Attached Docs
+    document.getElementById("input-docs").addEventListener("change", (e) => {
+      attachedFiles = Array.from(e.target.files || []);
+      document.getElementById("docs-selected").textContent = attachedFiles.length
+        ? attachedFiles.map(f => f.name).join(", ")
+        : "No documents attached (config-only pack).";
+    });
+
+    async function buildSignedPayload() {
+      if (!keyPair) {
+        await generateKeys();
+      }
+      const config = {
+        schemaVersion: 1,
+        exportedAt: Date.now(),
+        departmentName: state.departmentName.trim() || "Department Knowledge Base",
+        publicKey: publicKeySpkiB64,
+        policy: {
+          libraryLocked: !!state.libraryLocked,
+          allowGeneralAiFallback: !!state.allowGeneralAiFallback
+        },
+        notices: state.notices.map(({ title, body, category, isPinned, createdAt }) => ({ title, body, category, isPinned, createdAt })),
+        verifiedQas: state.verifiedQas.map(({ question, keywords, answer, sourceLabel, updatedAt }) => ({ question, keywords, answer, sourceLabel, updatedAt }))
+      };
+      const payloadStr = JSON.stringify(config, null, 2);
+      const payloadBytes = new TextEncoder().encode(payloadStr);
+      const sigBuf = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keyPair.privateKey, payloadBytes);
+      return { payloadStr, payloadBytes, signatureB64: bufToB64(sigBuf) };
+    }
+
+    // Minimal zero-dependency ZIP writer (STORE method, CRC32)
+    const crcTable = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    function buildZip(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      for (const { name, data } of entries) {
+        const nameBytes = enc.encode(name);
+        const crc = crc32(data);
+        const local = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(local.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        local.set(nameBytes, 30);
+        parts.push(local, data);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cd.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+        central.push(cd);
+
+        offset += local.length + data.length;
+      }
+      const cdSize = central.reduce((s, a) => s + a.length, 0);
+      const end = new Uint8Array(22);
+      const ev = new DataView(end.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, end], { type: "application/zip" });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportSignedJson() {
+      const { payloadStr, signatureB64 } = await buildSignedPayload();
+      const env = JSON.stringify({ payload: payloadStr, signature: signatureB64, publicKey: publicKeySpkiB64 }, null, 2);
+      downloadBlob(new Blob([env], { type: "application/json" }), "localmind-admin-pack.json");
+      toast("Exported signed JSON update pack.");
+    }
+
+    async function exportSignedZip() {
+      const { payloadBytes, signatureB64 } = await buildSignedPayload();
+      const enc = new TextEncoder();
+      const entries = [
+        { name: "admin_config.json", data: payloadBytes },
+        { name: "admin_config.sig", data: enc.encode(signatureB64) }
+      ];
+      for (const f of attachedFiles) {
+        const buf = new Uint8Array(await f.arrayBuffer());
+        entries.push({ name: "documents/" + f.name, data: buf });
+      }
+      const zip = buildZip(entries);
+      downloadBlob(zip, "LocalMind-Signed-Admin-Pack.zip");
+      toast(`Exported signed ZIP (${attachedFiles.length} docs bundled).`);
+    }
+
+    document.getElementById("btn-export-json").addEventListener("click", exportSignedJson);
+    document.getElementById("btn-export-zip").addEventListener("click", exportSignedZip);
+    document.getElementById("btn-quick-export").addEventListener("click", exportSignedZip);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderAll() {
+      document.getElementById("badge-notices").textContent = state.notices.length;
+      document.getElementById("badge-qa").textContent = state.verifiedQas.length;
+      document.getElementById("policy-dept").value = state.departmentName || "";
+      document.getElementById("policy-lock").checked = !!state.libraryLocked;
+      document.getElementById("policy-ai").checked = !!state.allowGeneralAiFallback;
+
+      // Notices list
+      const nl = document.getElementById("notices-list");
+      nl.innerHTML = state.notices.length === 0
+        ? `<p class="subtitle">No notices published yet.</p>`
+        : state.notices.map(n => `
+          <div class="list-row">
+            <div>
+              <div class="subtitle" style="color:${n.isPinned ? "var(--success)" : "var(--muted)"};font-weight:600;font-size:11px;">
+                ${esc(n.category)}${n.isPinned ? " · PINNED" : ""}
+              </div>
+              <div style="font-weight:600;">${esc(n.title)}</div>
+              <div class="subtitle">${esc(n.body)}</div>
+            </div>
+            <div class="row">
+              <button class="btn-ghost" style="padding:5px 9px;font-size:12px;" onclick="togglePin(${n.id})">${n.isPinned ? "Unpin" : "Pin"}</button>
+              <button class="btn-danger" onclick="deleteNotice(${n.id})">Delete</button>
+            </div>
+          </div>
+        `).join("");
+
+      // Verified Q&A list
+      const ql = document.getElementById("qa-list");
+      ql.innerHTML = state.verifiedQas.length === 0
+        ? `<p class="subtitle">No verified Q&amp;As added yet.</p>`
+        : state.verifiedQas.map(q => `
+          <div class="list-row">
+            <div>
+              <div class="subtitle" style="color:var(--success);font-weight:600;font-size:11px;">
+                VERIFIED${q.sourceLabel ? " · " + esc(q.sourceLabel) : ""}
+              </div>
+              <div style="font-weight:600;">${esc(q.question)}</div>
+              <div class="subtitle">${esc(q.answer)}</div>
+            </div>
+            <button class="btn-danger" onclick="deleteQa(${q.id})">Delete</button>
+          </div>
+        `).join("");
+
+      // Analytics
+      const r = state.report;
+      const total = r?.totalQueries || 0;
+      const v = r?.verifiedHits || 0;
+      const rag = r?.ragHits || 0;
+      const ai = r?.localAiHits || 0;
+      const un = r?.unsupportedCount || 0;
+      document.getElementById("m-total").textContent = total;
+      document.getElementById("m-verified").textContent = v;
+      document.getElementById("m-rag").textContent = rag;
+      document.getElementById("m-ai").textContent = ai;
+      document.getElementById("m-unsup").textContent = un;
+      document.getElementById("m-lat").textContent = `${r?.avgLatencyMs || 0} ms`;
+
+      const bars = [
+        { label: "Verified", val: v, color: "var(--success)" },
+        { label: "Doc RAG", val: rag, color: "var(--info)" },
+        { label: "Local AI", val: ai, color: "var(--warning)" },
+        { label: "Unsupported", val: un, color: "var(--danger)" }
+      ];
+      const maxVal = Math.max(1, ...bars.map(b => b.val));
+      document.getElementById("route-chart").innerHTML = bars.map((b, i) => {
+        const y = 12 + i * 26;
+        const w = Math.max(4, Math.round((b.val / maxVal) * 420));
+        return `
+          <text x="8" y="${y + 13}" fill="var(--muted)" font-size="12">${b.label}</text>
+          <rect x="110" y="${y}" width="${w}" height="16" rx="4" fill="${b.color}" />
+          <text x="${118 + w}" y="${y + 13}" fill="var(--text)" font-size="12">${b.val}</text>
+        `;
+      }).join("");
+
+      const lc = document.getElementById("logs-container");
+      const logs = r?.recentLogs || [];
+      lc.innerHTML = logs.length === 0
+        ? `<p class="subtitle">No report imported yet. On a User phone, open Settings → Department Sync → Export Report, then import it here.</p>`
+        : logs.map(l => `
+          <div class="list-row">
+            <div>
+              <div>${esc(l.query)}</div>
+              <div class="subtitle mono">${esc(l.route)} · ${l.latencyMs} ms</div>
+            </div>
+          </div>
+        `).join("");
+    }
+
+    window.togglePin = (id) => {
+      state.notices = state.notices.map(n => n.id === id ? { ...n, isPinned: !n.isPinned } : n);
+      saveState();
+    };
+    window.deleteNotice = (id) => {
+      state.notices = state.notices.filter(n => n.id !== id);
+      saveState();
+    };
+    window.deleteQa = (id) => {
+      state.verifiedQas = state.verifiedQas.filter(q => q.id !== id);
+      saveState();
+    };
+
+    renderAll();
+    loadStoredKeys();
+  </script>
+</body>
+</html>
