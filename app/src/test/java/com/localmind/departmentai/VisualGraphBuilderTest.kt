@@ -2,10 +2,26 @@ package com.localmind.departmentai
 
 import com.localmind.departmentai.ui.components.VisualGraphBuilder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VisualGraphBuilderTest {
+
+    @Test
+    fun shouldShowVisual_onlyWhenExplicitlyRequested() {
+        assertFalse(VisualGraphBuilder.shouldShowVisual("What is the attendance policy?"))
+        assertFalse(VisualGraphBuilder.shouldShowVisual("Explain CPU scheduling"))
+        assertFalse(VisualGraphBuilder.shouldShowVisual("Hi"))
+
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Show a mind map of CPU scheduling"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Draw a mindmap for exam rules"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Give me a flowchart of leave approval"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Explain with a flow chart"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Show a visual diagram of this process"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Visualize attendance percentages in a chart"))
+        assertTrue(VisualGraphBuilder.shouldShowVisual("Plot a graph of the metrics"))
+    }
 
     @Test
     fun build_createsMindMapFlowchartAndVisualsForStructuredAnswer() {

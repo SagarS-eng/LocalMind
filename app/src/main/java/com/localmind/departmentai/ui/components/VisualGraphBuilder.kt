@@ -69,6 +69,20 @@ object VisualGraphBuilder {
         """(\d+(?:\.\d+)?)\s*%"""
     )
 
+    private val VISUAL_REQUEST_REGEX = Regex(
+        """\b(mind\s*-?\s*maps?|flow\s*-?\s*charts?|diagrams?|visuals?|visuali[sz]e|visuali[sz]ations?|bar\s+charts?|charts?|graphs?|plots?)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Returns true ONLY when the user explicitly asks for a mind map, flowchart,
+     * diagram, chart, graph, or visual in their prompt.
+     */
+    fun shouldShowVisual(question: String): Boolean {
+        if (question.isBlank()) return false
+        return VISUAL_REQUEST_REGEX.containsMatchIn(question)
+    }
+
     fun build(question: String, answer: String): VisualBundle {
         val blocks = RichMessageParser.parse(answer)
         val cleanQuestion = question.trim().ifBlank { "Question" }

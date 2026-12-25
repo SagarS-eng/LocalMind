@@ -405,7 +405,9 @@ fun MessageBubble(
                     }
                 }
 
-                if (!isUser && !message.isStreaming && message.content.isNotBlank() && !message.isUnsupported) {
+                if (!isUser && !message.isStreaming && message.content.isNotBlank() &&
+                    !message.isUnsupported && VisualGraphBuilder.shouldShowVisual(questionContext)
+                ) {
                     Spacer(modifier = Modifier.height(10.dp))
                     MessageVisualPanel(
                         question = questionContext,
