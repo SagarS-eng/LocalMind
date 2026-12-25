@@ -58,6 +58,9 @@ class UserAuthManager(context: Context) {
     private val _currentUser = MutableStateFlow(resolveSessionUser(_users.value))
     val currentUser: StateFlow<ManagedUser?> = _currentUser.asStateFlow()
 
+    private val _deniedUsernames = MutableStateFlow(loadDeniedUsernames())
+    val deniedUsernames: StateFlow<Set<String>> = _deniedUsernames.asStateFlow()
+
     private val _githubRepo = MutableStateFlow(prefs.getString(KEY_GITHUB_REPO, "") ?: "")
     val githubRepo: StateFlow<String> = _githubRepo.asStateFlow()
 
@@ -68,10 +71,13 @@ class UserAuthManager(context: Context) {
 
     fun signIn(username: String, password: String): Result<ManagedUser> {
         val cleanUser = username.trim().lowercase()
+        if (_deniedUsernames.value.contains(cleanUser)) {
+            return Result.failure(IllegalStateException("Access denied by Department Admin. Account \"$cleanUser\" cannot be used."))
+        }
         val found = _users.value.firstOrNull { it.username.lowercase() == cleanUser }
             ?: return Result.failure(IllegalArgumentException("No account found for \"$cleanUser\". Tap Create Account to register."))
         if (!found.isActive) {
-            return Result.failure(IllegalStateException("Account \"$cleanUser\" has been disabled by Admin."))
+            return Result.failure(IllegalStateException("Account \"$cleanUser\" is disabled by Admin."))
         }
         if (!UserPasswordHasher.verify(password, found.passwordSaltB64, found.passwordHashB64)) {
             return Result.failure(IllegalArgumentException("Incorrect password."))
@@ -85,6 +91,9 @@ class UserAuthManager(context: Context) {
         val cleanUser = username.trim().lowercase()
         if (cleanUser.length < 3 || cleanUser.contains(" ")) {
             return Result.failure(IllegalArgumentException("Enter a valid email or username (at least 3 characters, no spaces)."))
+        }
+        if (_deniedUsernames.value.contains(cleanUser)) {
+            return Result.failure(IllegalStateException("Access for \"$cleanUser\" was denied by Admin. Re-registration is blocked until Admin restores access."))
         }
         if (password.length < 6) {
             return Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
@@ -116,6 +125,16 @@ class UserAuthManager(context: Context) {
         _currentUser.value = null
     }
 
+    fun applyDeniedUsernames(denied: Set<String>) {
+        val normalized = denied.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+        prefs.edit().putStringSet(KEY_DENIED_USERS, normalized).apply()
+        _deniedUsernames.value = normalized
+        val active = prefs.getString(KEY_ACTIVE_USER, null)?.lowercase()
+        if (active != null && normalized.contains(active)) {
+            signOut()
+        }
+    }
+
     fun replaceUserDirectory(newUsers: List<ManagedUser>) {
         val arr = JSONArray()
         newUsers.forEach { u ->
@@ -135,15 +154,25 @@ class UserAuthManager(context: Context) {
         prefs.edit().putString(KEY_USERS_JSON, arr.toString()).apply()
         _users.value = newUsers
 
-        val activeUsername = prefs.getString(KEY_ACTIVE_USER, null)
+        val activeUsername = prefs.getString(KEY_ACTIVE_USER, null)?.lowercase()
         if (activeUsername != null) {
-            val refreshed = newUsers.firstOrNull { it.username.equals(activeUsername, ignoreCase = true) && it.isActive }
+            val refreshed = newUsers.firstOrNull {
+                it.username.equals(activeUsername, ignoreCase = true) &&
+                    it.isActive &&
+                    !_deniedUsernames.value.contains(activeUsername)
+            }
             if (refreshed == null) {
                 signOut()
             } else {
                 _currentUser.value = refreshed
             }
         }
+    }
+
+    private fun loadDeniedUsernames(): Set<String> {
+        return (prefs.getStringSet(KEY_DENIED_USERS, emptySet()) ?: emptySet())
+            .map { it.trim().lowercase() }
+            .toSet()
     }
 
     fun setGitHubSyncTarget(ownerRepo: String, branch: String) {
@@ -196,6 +225,7 @@ class UserAuthManager(context: Context) {
     companion object {
         private const val PREFS_NAME = "localmind_user_auth"
         private const val KEY_USERS_JSON = "managed_users_json"
+        private const val KEY_DENIED_USERS = "denied_usernames_set"
         private const val KEY_ACTIVE_USER = "active_username"
         private const val KEY_GITHUB_REPO = "github_sync_repo"
         private const val KEY_GITHUB_BRANCH = "github_sync_branch"

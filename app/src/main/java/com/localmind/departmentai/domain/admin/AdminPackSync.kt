@@ -116,7 +116,8 @@ data class ParsedAdminConfig(
     val githubBranch: String? = null,
     val notices: List<AdminNotice>,
     val verifiedQas: List<VerifiedQa>,
-    val users: List<ManagedUser> = emptyList()
+    val users: List<ManagedUser> = emptyList(),
+    val deniedUsernames: Set<String> = emptySet()
 )
 
 object AdminPackParser {
@@ -198,6 +199,15 @@ object AdminPackParser {
             }
         }
 
+        val deniedSet = mutableSetOf<String>()
+        val deniedArr = root.optJSONArray("deniedUsernames")
+        if (deniedArr != null) {
+            for (i in 0 until deniedArr.length()) {
+                val uname = deniedArr.optString(i, "").trim().lowercase()
+                if (uname.isNotBlank()) deniedSet.add(uname)
+            }
+        }
+
         return ParsedAdminConfig(
             schemaVersion = schema,
             departmentName = dept,
@@ -208,7 +218,8 @@ object AdminPackParser {
             githubBranch = ghBranch,
             notices = notices,
             verifiedQas = qas,
-            users = users
+            users = users,
+            deniedUsernames = deniedSet
         )
     }
 }
@@ -326,6 +337,7 @@ class AdminPackSync(
         adminRepository.replaceSyncedContent(parsed.notices, parsed.verifiedQas)
         adminAuthManager.setLibraryLocked(parsed.libraryLocked)
         adminAuthManager.setAllowGeneralAiFallback(parsed.allowGeneralAiFallback)
+        userAuthManager.applyDeniedUsernames(parsed.deniedUsernames)
         if (parsed.users.isNotEmpty()) {
             userAuthManager.replaceUserDirectory(parsed.users)
         }
