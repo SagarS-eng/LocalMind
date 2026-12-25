@@ -10,6 +10,7 @@ import com.localmind.departmentai.data.repository.DocumentRepository
 import com.localmind.departmentai.domain.admin.AdminAuthManager
 import com.localmind.departmentai.domain.admin.AdminPackSync
 import com.localmind.departmentai.domain.admin.AdminRepository
+import com.localmind.departmentai.domain.admin.SupabaseUserClient
 import com.localmind.departmentai.domain.auth.UserAuthManager
 import com.localmind.departmentai.domain.inference.LlamaNativeBridge
 import com.localmind.departmentai.domain.inference.ModelDownloader
@@ -42,6 +43,8 @@ class LocalMindApp : Application() {
         private set
     lateinit var adminPackSync: AdminPackSync
         private set
+    lateinit var supabaseUserClient: SupabaseUserClient
+        private set
     lateinit var documentRepository: DocumentRepository
         private set
     lateinit var chatRepository: ChatRepository
@@ -68,6 +71,7 @@ class LocalMindApp : Application() {
         adminAuthManager = AdminAuthManager(this)
         userAuthManager = UserAuthManager(this)
         adminRepository = AdminRepository(database)
+        supabaseUserClient = SupabaseUserClient(this)
         retriever = Fts5Retriever(database)
         documentRepository = DocumentRepository(
             context = this,
@@ -92,6 +96,16 @@ class LocalMindApp : Application() {
         }
         appScope.launch {
             adminRepository.refreshAll()
+        }
+        appScope.launch {
+            if (supabaseUserClient.isConfigured()) {
+                supabaseUserClient.pullAllAndApply(
+                    adminRepository = adminRepository,
+                    adminAuthManager = adminAuthManager,
+                    userAuthManager = userAuthManager,
+                    preferencesStore = preferencesStore
+                )
+            }
         }
         // Auto-reconnect previously downloaded model on app startup
         appScope.launch {
